@@ -1,6 +1,16 @@
 node_modules
 __pycache__
+**/__pycache__
 .env
+**/.env
 *.pyc
+*.pyo
+*.pyd
 dist
 .venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+*.egg-info
+.langgraph_api/
+**/.langgraph_api/

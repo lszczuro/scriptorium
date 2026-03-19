@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "cv_pipeline": "./app/services/llm.py:graph"
+  },
+  "env": ".env"
+}

@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.models import MedievalCV
-from app.services.llm import analyze_profile, generate_medieval_cv
+from app.services.llm import run_cv_pipeline
 
 limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
@@ -26,8 +26,7 @@ async def generate_cv(request: Request, body: GenerateCVRequest) -> MedievalCV:
         raise HTTPException(status_code=422, detail="linkedin_text must be at most 3000 characters")
 
     try:
-        profile = await analyze_profile(text)
-        return await generate_medieval_cv(profile, language=body.cv_language)
+        return await run_cv_pipeline(text, language=body.cv_language)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
