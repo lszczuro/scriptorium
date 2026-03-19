@@ -1,4 +1,5 @@
 import sys
+from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from slowapi import Limiter
@@ -12,11 +13,12 @@ router = APIRouter()
 
 class GenerateCVRequest(BaseModel):
     linkedin_text: str
+    cv_language: Literal["en", "pl"] = "en"
 
 
 @router.post("/generate", response_model=MedievalCV)
 @limiter.limit("10/minute")
-async def generate_cv(_request: Request, body: GenerateCVRequest) -> MedievalCV:
+async def generate_cv(request: Request, body: GenerateCVRequest) -> MedievalCV:
     text = body.linkedin_text
     if len(text) < 20:
         raise HTTPException(status_code=422, detail="linkedin_text must be at least 20 characters")
@@ -25,7 +27,7 @@ async def generate_cv(_request: Request, body: GenerateCVRequest) -> MedievalCV:
 
     try:
         profile = await analyze_profile(text)
-        return await generate_medieval_cv(profile)
+        return await generate_medieval_cv(profile, language=body.cv_language)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:

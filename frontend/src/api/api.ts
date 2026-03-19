@@ -1,10 +1,10 @@
 import type { MedievalCV } from "../types";
 
-export async function generateCV(linkedinText: string): Promise<MedievalCV> {
+export async function generateCV(linkedinText: string, cvLanguage: "en" | "pl" = "en"): Promise<MedievalCV> {
   const response = await fetch(`${import.meta.env.VITE_API_URL}/api/cv/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ linkedin_text: linkedinText }),
+    body: JSON.stringify({ linkedin_text: linkedinText, cv_language: cvLanguage }),
   });
 
   if (!response.ok) {

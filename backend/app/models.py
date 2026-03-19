@@ -1,15 +1,21 @@
-from pydantic import BaseModel
+from typing import Optional
+from pydantic import BaseModel, field_validator
 
 
 class ProfileData(BaseModel):
-    name_guess: str
-    role: str
-    years_exp: int
-    industry: str
-    top_skills: list[str]
-    key_achievements: list[str]
-    personality_traits: list[str]
-    origin_hint: str
+    name_guess: Optional[str] = None
+    role: Optional[str] = None
+    years_exp: Optional[int] = None
+    industry: Optional[str] = None
+    top_skills: list[str] = []
+    key_achievements: list[str] = []
+    personality_traits: list[str] = []
+    origin_hint: Optional[str] = None
+
+    @field_validator("top_skills", "key_achievements", "personality_traits", mode="before")
+    @classmethod
+    def null_to_empty_list(cls, v):
+        return v if v is not None else []
 
 
 class CVSection(BaseModel):
@@ -18,7 +24,7 @@ class CVSection(BaseModel):
 
 
 class MedievalCV(BaseModel):
-    name: str
-    title: str
-    sections: list[CVSection]
-    colophon: str
+    name: Optional[str] = None
+    title: Optional[str] = None
+    sections: list[CVSection] = []
+    colophon: Optional[str] = None

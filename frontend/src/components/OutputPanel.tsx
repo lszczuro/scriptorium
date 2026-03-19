@@ -1,4 +1,12 @@
-export function OutputPanel() {
+import type { MedievalCV } from '../types'
+
+interface OutputPanelProps {
+  cv: MedievalCV | null
+  loading: boolean
+  error: string | null
+}
+
+export function OutputPanel({ cv, loading, error }: OutputPanelProps) {
   return (
     <div className="panel output-panel">
       <div className="output-panel__header">
@@ -9,39 +17,61 @@ export function OutputPanel() {
       </div>
 
       <div className="output-panel__parchment">
-        <h2 className="parchment__name">Master Johann of the Digital Crafts</h2>
-        <p className="parchment__subtitle">Guild-Certified Artificer of Distributed Scrolls</p>
-        <div className="parchment__divider">❖ ❖ ❖</div>
+        {loading && (
+          <>
+            <p className="parchment__subtitle">The scribe is at work…</p>
+          </>
+        )}
 
-        <div className="parchment__section">
-          <h3 className="parchment__section-title">1. Of His Learned Craft</h3>
-          <p className="parchment__section-body">
-            Verily, Master Johann hath mastered the arcane arts of distributed
-            architectures, forsooth commanding eight enchanted cloud realms
-            with uncommon precision…
+        {error && !loading && (
+          <p className="parchment__section-body" style={{ color: 'var(--color-error, #b00)' }}>
+            {error}
           </p>
-        </div>
+        )}
 
-        <div className="parchment__section">
-          <h3 className="parchment__section-title">2. Chronicles of Deeds</h3>
-          <p className="parchment__section-body">
-            In the year of our Lord two-thousand-and-seventeen, he did join the
-            noble Guild of FinTech in Warsaw, wheresopon he hath shepherded
-            junior artificers toward the light of clean code.
-          </p>
-        </div>
+        {!cv && !loading && !error && (
+          <>
+            <h2 className="parchment__name">How to use Scriptorium</h2>
+            <div className="parchment__divider">❖ ❖ ❖</div>
+            <div className="parchment__section">
+              <h3 className="parchment__section-title">1. Open LinkedIn</h3>
+              <p className="parchment__section-body">
+                Navigate to your LinkedIn profile and open the <em>About</em> section.
+              </p>
+            </div>
+            <div className="parchment__section">
+              <h3 className="parchment__section-title">2. Copy your About text</h3>
+              <p className="parchment__section-body">
+                Select all the text from your About section (20–3000 characters) and copy it.
+              </p>
+            </div>
+            <div className="parchment__section">
+              <h3 className="parchment__section-title">3. Paste &amp; Transcribe</h3>
+              <p className="parchment__section-body">
+                Paste the text into the panel on the left, then press{' '}
+                <strong>Commence Transcription 🪶</strong> and await your medieval chronicle.
+              </p>
+            </div>
+          </>
+        )}
 
-        <div className="parchment__section">
-          <h3 className="parchment__section-title">3. Virtues &amp; Disposition</h3>
-          <p className="parchment__section-body">
-            Thouly possessed of uncommon patience and verily notorious for
-            arriving punctually to all guild councils — a virtue most rare among
-            artificers of his station…
-          </p>
-        </div>
+        {cv && !loading && (
+          <>
+            <h2 className="parchment__name">{cv.name}</h2>
+            <p className="parchment__subtitle">{cv.title}</p>
+            <div className="parchment__divider">❖ ❖ ❖</div>
 
-        <p className="parchment__by">by</p>
-        <p className="parchment__sigil">Scriptum est · Anno Domini MMXXV · Sub sigillo Scriptorii</p>
+            {cv.sections.map((section, i) => (
+              <div key={i} className="parchment__section">
+                <h3 className="parchment__section-title">{i + 1}. {section.heading}</h3>
+                <p className="parchment__section-body">{section.body}</p>
+              </div>
+            ))}
+
+            <p className="parchment__by">by</p>
+            <p className="parchment__sigil">{cv.colophon}</p>
+          </>
+        )}
       </div>
 
       <div className="output-panel__actions">
