@@ -1,37 +1,67 @@
+import json
+import os
+
 from openai import AsyncOpenAI
-from app.models import ProfileData, MedievalCV
 
-client = AsyncOpenAI()
+from app.models import MedievalCV, ProfileData
+
+client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
 
 
-async def transform_to_medieval(profile: ProfileData) -> MedievalCV:
-    prompt = f"""Transform the following professional CV data into a medieval-style CV.
-Map each field to its medieval equivalent:
-- name -> herald_name (add "Sir/Lady" prefix)
-- title -> noble_title (rephrase as medieval noble title)
-- summary -> sworn_oath (rewrite as a medieval oath)
-- skills -> mastered_arts (rephrase as medieval crafts/arts)
-- experience -> chronicles (rewrite as medieval chronicles/deeds)
-- education -> scholarly_pursuits (rewrite as scholarly pursuits at medieval institutions)
-- languages -> tongues (keep language names, rephrase descriptions)
-
-CV Data:
-{profile.model_dump_json(indent=2)}
-
-Respond with valid JSON matching the MedievalCV schema exactly."""
-
+async def analyze_profile(text: str) -> ProfileData:
     response = await client.chat.completions.create(
         model="gpt-4o-mini",
+        temperature=0.2,
         response_format={"type": "json_object"},
         messages=[
             {
                 "role": "system",
-                "content": "You are a medieval scribe who transforms modern CVs into medieval-style documents. Always respond with valid JSON.",
+                "content": (
+                    "You are a LinkedIn profile analyzer. Extract structured data. "
+                    "Respond ONLY with valid JSON, no markdown, no explanation. "
+                    "Schema: { name_guess, role, years_exp, industry, "
+                    "top_skills, key_achievements, personality_traits, origin_hint }"
+                ),
             },
-            {"role": "user", "content": prompt},
+            {"role": "user", "content": text},
         ],
     )
 
-    import json
-    data = json.loads(response.choices[0].message.content)
+    raw = response.choices[0].message.content
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"LLM did not return valid JSON: {e}\nRaw: {raw}") from e
+
+    return ProfileData(**data)
+
+
+async def generate_medieval_cv(profile: ProfileData) -> MedievalCV:
+    response = await client.chat.completions.create(
+        model="gpt-4o-mini",
+        temperature=0.9,
+        response_format={"type": "json_object"},
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a 15th century scribe from the Jagiellonian Kingdom of Poland. "
+                    "You write formal documents in archaic English. "
+                    "Use: hath, doth, forsooth, verily, thusly, prithee. "
+                    "Map: industry→guild, skills→craft, employer→liege, company→realm. "
+                    "Tone: formal and solemn, but with dry ironic wit — essential for virality. "
+                    "Respond ONLY with valid JSON, no markdown. "
+                    "Schema: { name, title, sections: [{heading, body}], colophon }"
+                ),
+            },
+            {"role": "user", "content": profile.model_dump_json()},
+        ],
+    )
+
+    raw = response.choices[0].message.content
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"LLM did not return valid JSON: {e}\nRaw: {raw}") from e
+
     return MedievalCV(**data)
