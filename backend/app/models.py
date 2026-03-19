@@ -3,14 +3,14 @@ from pydantic import BaseModel, field_validator
 
 
 class ProfileData(BaseModel):
-    name_guess: Optional[str] = None
-    role: Optional[str] = None
-    years_exp: Optional[int] = None
-    industry: Optional[str] = None
-    top_skills: list[str] = []
-    key_achievements: list[str] = []
-    personality_traits: list[str] = []
-    origin_hint: Optional[str] = None
+    name_guess: Optional[str]
+    role: Optional[str]
+    years_exp: Optional[int]
+    industry: Optional[str]
+    top_skills: list[str]
+    key_achievements: list[str]
+    personality_traits: list[str]
+    origin_hint: Optional[str]
 
     @field_validator("top_skills", "key_achievements", "personality_traits", mode="before")
     @classmethod
@@ -24,7 +24,7 @@ class CVSection(BaseModel):
 
 
 class MedievalCV(BaseModel):
-    name: Optional[str] = None
-    title: Optional[str] = None
-    sections: list[CVSection] = []
-    colophon: Optional[str] = None
+    name: Optional[str]
+    title: Optional[str]
+    sections: list[CVSection]
+    colophon: Optional[str]

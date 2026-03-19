@@ -2,13 +2,26 @@ import json
 import os
 from typing import Optional
 
+from google import genai
+from google.genai import types
 from langgraph.graph import END, StateGraph
 from openai import AsyncOpenAI
 from typing_extensions import TypedDict
 
 from app.models import MedievalCV, ProfileData
 
-client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+# ---------------------------------------------------------------------------
+# Provider setup
+# ---------------------------------------------------------------------------
+
+PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")  # "openai" | "gemini"
+
+if PROVIDER == "openai":
+    _openai = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    MODEL = os.environ.get("OPENAI_MODEL", "gpt-5-nano")
+else:
+    _gemini_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash")
 
 
 # ---------------------------------------------------------------------------
@@ -38,16 +51,33 @@ _ANALYZE_SYSTEM = (
 
 
 async def analyze_profile_node(state: CVState) -> dict:
-    response = await client.chat.completions.create(
-        model="gpt-4o-mini",
-        temperature=0.2,
-        response_format={"type": "json_object"},
-        messages=[
-            {"role": "system", "content": _ANALYZE_SYSTEM},
-            {"role": "user", "content": state["linkedin_text"]},
-        ],
-    )
-    raw = response.choices[0].message.content
+    if PROVIDER == "openai":
+        response = await _openai.chat.completions.create(
+            model=MODEL,
+            temperature=0.2,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _ANALYZE_SYSTEM},
+                {"role": "user", "content": state["linkedin_text"]},
+            ],
+        )
+        raw = response.choices[0].message.content
+    else:
+        config = types.GenerateContentConfig(
+            system_instruction=_ANALYZE_SYSTEM,
+            response_mime_type="application/json",
+            response_schema=ProfileData,
+        )
+        response = await _gemini_client.aio.models.generate_content(
+            model=MODEL,
+            contents=state["linkedin_text"],
+            config=config,
+        )
+        try:
+            raw = response.text
+        except ValueError as e:
+            raise ValueError(f"LLM content blocked (Safety Settings) or invalid: {e}") from e
+
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
@@ -101,16 +131,38 @@ async def generate_cv_node(state: CVState) -> dict:
     language = state["language"]
     system_prompt = _SYSTEM_PROMPTS.get(language, _SYSTEM_PROMPTS["en"])
     user_template = _USER_PROMPT_TEMPLATE.get(language, _USER_PROMPT_TEMPLATE["en"])
+    user_content = user_template.format(profile_json=profile.model_dump_json())
 
-    response = await client.responses.parse(
-        model="gpt-5.4-nano",
-        input=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_template.format(profile_json=profile.model_dump_json())},
-        ],
-        text_format=MedievalCV,
-    )
-    return {"cv": response.output_parsed}
+    if PROVIDER == "openai":
+        response = await _openai.responses.parse(
+            model=MODEL,
+            input=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            text_format=MedievalCV,
+        )
+        return {"cv": response.output_parsed}
+    else:
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            response_schema=MedievalCV,
+        )
+        response = await _gemini_client.aio.models.generate_content(
+            model=MODEL,
+            contents=user_content,
+            config=config,
+        )
+        try:
+            raw_text = response.text
+            data = json.loads(raw_text)
+        except ValueError as e:
+            raise ValueError(f"LLM content blocked (Safety Settings) or invalid: {e}") from e
+        except json.JSONDecodeError as e:
+            raise ValueError(f"LLM did not return valid JSON: {e}\nRaw: {raw_text}") from e
+        
+        return {"cv": MedievalCV(**data)}
 
 
 # ---------------------------------------------------------------------------
